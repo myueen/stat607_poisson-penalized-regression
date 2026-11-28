@@ -30,27 +30,12 @@ datasets <- list(
   cDUKE_GENUS  = cDUKE_GENUS
 )
 
-# 1. Print column names cleanly for each data frame
+# Print column names for each data frame
 for (nm in names(datasets)) {
   cat("=== ", nm, " (ncol = ", ncol(datasets[[nm]]), ") ===\n", sep = "")
   print(names(datasets[[nm]]))
   cat("\n")
 }
-
-# 2. Optional: return a named list of column name vectors
-col_names_list <- lapply(datasets, names)
-
-# 3. Optional: return a tidy data frame with dataset, column index, and column name
-col_names_df <- do.call(rbind, lapply(names(datasets), function(nm) {
-  cols <- names(datasets[[nm]])
-  data.frame(
-    dataset = nm,
-    col_index = seq_along(cols),
-    column_name = cols,
-    stringsAsFactors = FALSE
-  )
-}))
-
 
 
 
