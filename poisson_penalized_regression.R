@@ -53,8 +53,7 @@ poisson_elastic_net <- function(X, Y, alpha1, alpha2, eps = 1e-6,
     iter = 0,
     obj = f_prev,
     obj_diff = NA_real_,
-    beta_max_diff = NA_real_,
-    active_vars = 0
+    beta_max_diff = NA_real_
   )
 
   # Step 5: Coordinate descent loop ----
@@ -88,7 +87,7 @@ poisson_elastic_net <- function(X, Y, alpha1, alpha2, eps = 1e-6,
       beta[coord_idx] <- ifelse(abs(opt$minimum) < 1e-8, 0, opt$minimum)
     }
 
-    # Record convergence metrics for sweep k
+    # Record basic convergence metrics for sweep k
     f_curr <- objective_f(beta)
     obj_diff <- abs(f_curr - f_prev)
     beta_max_diff <- max(abs(beta - beta_prev))
@@ -97,8 +96,7 @@ poisson_elastic_net <- function(X, Y, alpha1, alpha2, eps = 1e-6,
       iter = k,
       obj = f_curr,
       obj_diff = obj_diff,
-      beta_max_diff = beta_max_diff,
-      active_vars = sum(beta[-1] != 0)
+      beta_max_diff = beta_max_diff
     ))
 
     if (obj_diff < eps || k >= max_iter) {
@@ -107,24 +105,7 @@ poisson_elastic_net <- function(X, Y, alpha1, alpha2, eps = 1e-6,
     f_prev <- f_curr
   }
 
-  # Step 6: Check KKT optimality conditions at final beta ----
-  eta_hat <- beta[1] + as.vector(X %*% beta[-1])
-  mu_hat <- exp(eta_hat)
-  resid <- mu_hat - Y
-
-  grad_b0 <- sum(resid)
-  smooth_grad <- as.vector(t(X) %*% resid) + 2 * alpha2 * beta[-1]
-
-  kkt_violation <- numeric(p)
-  for (j in seq_len(p)) {
-    if (beta[j + 1] != 0) {
-      kkt_violation[j] <- abs(smooth_grad[j] + alpha1 * sign(beta[j + 1]))
-    } else {
-      kkt_violation[j] <- max(0, abs(smooth_grad[j]) - alpha1)
-    }
-  }
-
-  # Step 7: Return estimated parameters and convergence diagnostics ----
+  # Step 6: Return estimated parameters and basic convergence diagnostics ----
   names(beta) <- c("(Intercept)", paste0("beta_", seq_len(p)))
 
   return(list(
@@ -135,9 +116,6 @@ poisson_elastic_net <- function(X, Y, alpha1, alpha2, eps = 1e-6,
     iterations = k,
     converged = (obj_diff < eps),
     monotone_decreasing = all(diff(history$obj) <= 1e-12),
-    max_intercept_grad = abs(grad_b0),
-    max_kkt_violation = max(kkt_violation),
-    kkt_by_coord = kkt_violation,
     history = history
   ))
 }
