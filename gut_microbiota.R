@@ -1,4 +1,4 @@
-source("Poisson Penalized Regression/poisson_regression.R")
+source("poisson_penalized_regression.R")
 source("grid_search_and_cv_for_alphas.R")
 
 library(dplyr)

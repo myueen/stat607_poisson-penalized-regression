@@ -1,3 +1,5 @@
+source("poisson_penalized_regression.R")
+
 # K-Fold Cross-Validation & Grid Search for (alpha1, alpha2) ----
 
 # Helper: Compute out-of-sample Poisson negative log-likelihood on validation data

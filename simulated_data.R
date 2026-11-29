@@ -1,3 +1,6 @@
+source("poisson_penalized_regression.R")
+source("grid_search_and_cv_for_alphas.R")
+
 # Example Usage ----
 set.seed(42)
 n <- 150
