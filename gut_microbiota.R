@@ -131,3 +131,17 @@ coef_table <- data.frame(
   Estimate = round(fit$beta, 5)
 )
 print(coef_table, row.names = FALSE)
+
+
+# Plot convergence
+plot(
+  fit$history$iter,
+  fit$history$obj,
+  type = "b",
+  pch = 16,
+  col = "steelblue",
+  lwd = 2,
+  xlab = "Iteration",
+  ylab = "Objective Function f(beta)",
+  main = "Coordinate Descent Convergence"
+)

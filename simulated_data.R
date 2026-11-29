@@ -9,8 +9,33 @@ beta_0_true <- 0.5
 beta_slopes_true <- c(0.8, -0.6, 0, 0, 0.4, 0)
 Y_sim <- rpois(n, lambda = exp(beta_0_true + X_sim %*% beta_slopes_true))
 
+
+# Run Grid Search on Simulated Data ----
+# Define candidate grids for L1 (sparsity) and L2 (ridge shrinkage) penalty weights
+alpha1_vals <- c(0, 0.5, 1.5, 3, 6, 12)
+alpha2_vals <- c(0, 0.25, 1, 4)
+
+# Execute 5-fold cross-validation across all 6 x 4 = 24 hyperparameter pairs
+cv_res <- cv_poisson_elastic_net(
+  X = X_sim,
+  Y = Y_sim,
+  alpha1_grid = alpha1_vals,
+  alpha2_grid = alpha2_vals,
+  K = 5
+)
+
+# Print the top 10 hyperparameter combinations ranked by lowest mean validation loss
+cat("Top 10 (alpha1, alpha2) Combinations:\n")
+print(head(cv_res$grid_results, 10), row.names = FALSE)
+
+# Print the single best (alpha1, alpha2) combination selected by CV
+cat("\nBest Parameters:\n")
+print(cv_res$best_params, row.names = FALSE)
+
+
+
 # Fit model and print basic convergence assessment
-fit <- poisson_elastic_net(X = X_sim, Y = Y_sim, alpha1 = 1.5, alpha2 = 0.5, eps = 1e-6)
+fit <- poisson_elastic_net(X = X_sim, Y = Y_sim, alpha1 = cv_res$best_params$alpha1, alpha2 = cv_res$best_params$alpha2, eps = 1e-6)
 
 cat("Converged:", fit$converged, "| Iterations:", fit$iterations,
     "| Monotone:", fit$monotone_decreasing, "\n")
