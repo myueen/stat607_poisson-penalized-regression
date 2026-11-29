@@ -109,31 +109,41 @@ Y_int <- as.integer(round(Y * 1000))
 # Drop the duplicate intercept column from X (leaving the 5 predictors)
 X_clean <- X[, -1, drop = FALSE]
 
-# Fit your Poisson Elastic Net model
-fit <- poisson_elastic_net(
+
+# Run 5-Fold Patient-Grouped Grid Search ----
+alpha1_vals <- c(0, 100, 1000, 10000, 50000, 200000)
+alpha2_vals <- c(0, 100, 1000, 10000, 50000)
+
+cv_res <- cv_poisson_elastic_net(
   X = X_clean,
   Y = Y_int,
-  alpha1 = 10,    # adjust L1 penalty as needed
-  alpha2 = 10,    # adjust L2 penalty as needed
-  eps = 1e-6,
-  max_iter = 1000
+  alpha1_grid = alpha1_vals,
+  alpha2_grid = alpha2_vals,
+  K = 5,
+  groups = df_merged$pid
 )
 
-# Attach predictor names and inspect results
-names(fit$beta) <- c("(Intercept)", colnames(X_clean))
-print(fit$beta)
-cat("Converged:", fit$converged, "| Iterations:", fit$iterations,  "| Monotone:", fit$monotone_decreasing, "\n")
+cat("Top 10 (alpha1, alpha2) Combinations:\n")
+print(head(cv_res$grid_results, 10), row.names = FALSE)
 
+cat("\nBest Hyperparameters:\n")
+print(cv_res$best_params, row.names = FALSE)
+
+# Extract the final refitted model using optimal (alpha1, alpha2)
+fit <- cv_res$best_fit
+names(fit$beta) <- c("(Intercept)", colnames(X_clean))
+
+cat("\nConverged:", fit$converged, "| Iterations:", fit$iterations,
+    "| Monotone:", fit$monotone_decreasing, "\n")
 cat("Final objective:", round(fit$objective_value, 6), "\n\n")
 
 coef_table <- data.frame(
-  Parameter = colnames(X),
+  Parameter = names(fit$beta),
   Estimate = round(fit$beta, 5)
 )
 print(coef_table, row.names = FALSE)
 
-
-# Plot convergence
+# 5. Plot Convergence of the Best Refitted Model ----
 plot(
   fit$history$iter,
   fit$history$obj,
@@ -143,5 +153,6 @@ plot(
   lwd = 2,
   xlab = "Iteration",
   ylab = "Objective Function f(beta)",
-  main = "Coordinate Descent Convergence"
+  main = paste0("Convergence (alpha1 = ", cv_res$best_params$alpha1,
+                ", alpha2 = ", cv_res$best_params$alpha2, ")")
 )

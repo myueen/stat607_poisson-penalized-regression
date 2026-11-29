@@ -12,7 +12,7 @@ Y_sim <- rpois(n, lambda = exp(beta_0_true + X_sim %*% beta_slopes_true))
 
 # Run Grid Search on Simulated Data ----
 # Define candidate grids for L1 (sparsity) and L2 (ridge shrinkage) penalty weights
-alpha1_vals <- c(0, 0.5, 1.5, 3, 6, 12)
+alpha1_vals <- c(0.5, 1.5, 3, 6, 12)
 alpha2_vals <- c(0, 0.25, 1, 4)
 
 # Execute 5-fold cross-validation across all 6 x 4 = 24 hyperparameter pairs
@@ -33,31 +33,36 @@ cat("\nBest Parameters:\n")
 print(cv_res$best_params, row.names = FALSE)
 
 
+# Compare the true data-generating parameters against the CV-tuned estimates
+cat("\nTrue vs. CV-Tuned Estimated Parameters:\n")
+comp_cv <- data.frame(
+  Parameter = names(cv_res$best_fit$beta),
+  True = c(beta_0_true, beta_slopes_true),
+  CV_Estimated = round(cv_res$best_fit$beta, 5)
+)
+print(comp_cv, row.names = FALSE)
+
 
 # Fit model and print basic convergence assessment
-fit <- poisson_elastic_net(X = X_sim, Y = Y_sim, alpha1 = cv_res$best_params$alpha1, alpha2 = cv_res$best_params$alpha2, eps = 1e-6)
+# fit <- poisson_elastic_net(X = X_sim, Y = Y_sim, alpha1 = cv_res$best_params$alpha1, alpha2 = cv_res$best_params$alpha2, eps = 1e-6)
 
-cat("Converged:", fit$converged, "| Iterations:", fit$iterations,
-    "| Monotone:", fit$monotone_decreasing, "\n")
-cat("Final objective:", round(fit$objective_value, 6), "\n\n")
+cat("Converged:", cv_res$best_fit$converged, "| Iterations:", cv_res$best_fit$iterations,
+    "| Monotone:", cv_res$best_fit$monotone_decreasing, "\n")
+cat("Final objective:", round(cv_res$best_fit$objective_value, 6), "\n\n")
 
-print(fit$history, row.names = FALSE)
+print(cv_res$best_fit$history, row.names = FALSE)
 cat("\n")
 
-comp <- data.frame(
-  Parameter = names(fit$beta),
-  True = c(beta_0_true, beta_slopes_true),
-  Estimated = round(fit$beta, 5)
-)
-print(comp, row.names = FALSE)
 
 # Make convergence plot
 plot(
-  x = fit$history$iter,
-  y = fit$history$obj,
+  x = cv_res$best_fit$history$iter,
+  y = cv_res$best_fit$history$obj,
   type = "b",
   pch = 16,
   xlab = "Iteration",
   ylab = "Objective Value",
   main = "Convergence of Objective Function"
 )
+
+
