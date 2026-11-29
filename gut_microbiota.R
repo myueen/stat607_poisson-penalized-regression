@@ -1,8 +1,8 @@
 source("poisson_penalized_regression.R")
 source("grid_search_and_cv_for_alphas.R")
 
-X_clean <- read.csv("preprocessed_data/X_clean.csv")
-Y_int <- read.csv("preprocessed_data/Y_int.csv")
+X <- read.csv("preprocessed_data/X_clean.csv")
+Y <- read.csv("preprocessed_data/Y_int.csv")
 pid <- read.csv("preprocessed_data/pid.csv")
 
 
@@ -10,13 +10,14 @@ pid <- read.csv("preprocessed_data/pid.csv")
 alpha1_vals <- c(0, 100, 1000, 10000, 50000, 200000)
 alpha2_vals <- c(0, 100, 1000, 10000, 50000)
 
+
 cv_res <- cv_poisson_elastic_net(
-  X = X_clean,
-  Y = Y_int,
+  X = X[, -1],
+  Y = Y$Y_int,
   alpha1_grid = alpha1_vals,
   alpha2_grid = alpha2_vals,
   K = 5,
-  groups = pid
+  groups = pid$pid
 )
 
 cat("Top 10 (alpha1, alpha2) Combinations:\n")
@@ -45,7 +46,7 @@ plot(
   fit$history$obj,
   type = "b",
   pch = 16,
-  col = "steelblue",
+  col = "black",
   lwd = 2,
   xlab = "Iteration",
   ylab = "Objective Function f(beta)",
