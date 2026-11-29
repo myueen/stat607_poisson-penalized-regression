@@ -1,36 +1,36 @@
+# Load the Poisson Elastic Net coordinate descent solver
 source("poisson_penalized_regression.R")
 
 # K-Fold Cross-Validation & Grid Search for (alpha1, alpha2) ----
 
-# Helper: Compute out-of-sample Poisson negative log-likelihood on validation data
+# Compute out-of-sample Poisson negative log-likelihood on validation data
 poisson_val_loss <- function(fit, X_train, X_val, Y_val) {
-  # Replicate the exact training standardization used inside poisson_elastic_net()
-  # Extract column means and standard deviations strictly from X_train to prevent data leakage
+  # Fit scale() on X_train only so validation scaling uses training statistics
   X_tr_scaled <- scale(X_train)
   tr_center <- attr(X_tr_scaled, "scaled:center")
   tr_scale  <- attr(X_tr_scaled, "scaled:scale")
 
-  # Center validation predictors using training column means
+  # Center X_val using training column means
   X_val_scaled <- sweep(X_val, 2, tr_center, "-")
 
-  # Identify constant (zero-variance) columns in the training fold
+  # Flag columns that are constant within the training fold
   zero_var <- (tr_scale == 0)
 
-  # Scale non-constant validation columns by training standard deviations
+  # Scale varying predictors using training standard deviations
   if (any(!zero_var)) {
     X_val_scaled[, !zero_var] <- sweep(X_val_scaled[, !zero_var, drop = FALSE], 2, tr_scale[!zero_var], "/")
   }
 
-  # Set zero-variance columns to 0 to match training behavior
+  # Zero out constant columns to match how training handles zero variance
   if (any(zero_var)) {
     X_val_scaled[, zero_var] <- 0
   }
 
-  # Compute linear predictor (eta) and predicted Poisson rate (mu = exp(eta)) on validation fold
+  # Evaluate linear predictor and expected count mu = exp(eta) on validation rows
   eta_val <- fit$beta_0 + as.vector(X_val_scaled %*% fit$beta_slopes)
   mu_val  <- exp(eta_val)
 
-  # Return mean Poisson negative log-likelihood across validation observations (ignoring constant log(Y!))
+  # Mean unnormalized Poisson negative log-likelihood (dropping log(Y!) constant)
   mean(mu_val - Y_val * eta_val)
 }
 
@@ -41,7 +41,7 @@ cv_poisson_elastic_net <- function(X, Y, alpha1_grid, alpha2_grid, K = 5,
   set.seed(seed)
   n <- nrow(X)
 
-  # Group folds by patient ID if provided; otherwise split rows randomly
+  # Assign folds by group (e.g., patient ID) if provided, otherwise by individual row
   if (is.null(groups)) {
     folds <- sample(rep(seq_len(K), length.out = n))
   } else {
@@ -51,11 +51,13 @@ cv_poisson_elastic_net <- function(X, Y, alpha1_grid, alpha2_grid, K = 5,
     folds <- group_folds[match(groups, unique_groups)]
   }
 
+  # Create tuning grid and preallocate summary columns
   grid <- expand.grid(alpha1 = alpha1_grid, alpha2 = alpha2_grid)
   grid$mean_val_loss <- NA_real_
   grid$sd_val_loss   <- NA_real_
   grid$n_nonzero     <- NA_integer_
 
+  # Evaluate each (alpha1, alpha2) pair across K folds
   for (g in seq_len(nrow(grid))) {
     a1 <- grid$alpha1[g]
     a2 <- grid$alpha2[g]
@@ -65,6 +67,7 @@ cv_poisson_elastic_net <- function(X, Y, alpha1_grid, alpha2_grid, K = 5,
       val_idx <- which(folds == k)
       tr_idx  <- which(folds != k)
 
+      # Fit model on training fold
       fit_k <- poisson_elastic_net(
         X = X[tr_idx, , drop = FALSE],
         Y = Y[tr_idx],
@@ -74,6 +77,7 @@ cv_poisson_elastic_net <- function(X, Y, alpha1_grid, alpha2_grid, K = 5,
         max_iter = max_iter
       )
 
+      # Score model on held-out validation fold
       fold_losses[k] <- poisson_val_loss(
         fit = fit_k,
         X_train = X[tr_idx, , drop = FALSE],
@@ -82,18 +86,22 @@ cv_poisson_elastic_net <- function(X, Y, alpha1_grid, alpha2_grid, K = 5,
       )
     }
 
+    # Fit on all data once to count active (non-zero) slope predictors at this penalty pair
     full_fit <- poisson_elastic_net(
       X = X, Y = Y, alpha1 = a1, alpha2 = a2, eps = eps, max_iter = max_iter
     )
 
+    # Store mean CV loss, standard error across folds, and non-zero slope count
     grid$mean_val_loss[g] <- mean(fold_losses)
     grid$sd_val_loss[g]   <- sd(fold_losses) / sqrt(K)
     grid$n_nonzero[g]     <- sum(full_fit$beta_slopes != 0)
   }
 
+  # Select penalty pair with lowest mean validation loss
   best_idx <- which.min(grid$mean_val_loss)
   best_params <- grid[best_idx, ]
 
+  # Refit final model on the full dataset using the best hyperparameters
   best_fit <- poisson_elastic_net(
     X = X, Y = Y,
     alpha1 = best_params$alpha1,
@@ -102,10 +110,10 @@ cv_poisson_elastic_net <- function(X, Y, alpha1_grid, alpha2_grid, K = 5,
     max_iter = max_iter
   )
 
+  # Return sorted grid results, best tuning parameters, and final full-data fit
   list(
     grid_results = grid[order(grid$mean_val_loss), ],
     best_params = best_params,
     best_fit = best_fit
   )
 }
-

@@ -69,3 +69,20 @@ plot(
 )
 
 
+
+# Exclude the unpenalized intercept so metrics focus on penalized slope parameters
+slopes <- comp_cv[comp_cv$Parameter != "(Intercept)", ]
+
+# Compute Euclidean (L2) error across all slope estimates
+l2_err <- sqrt(sum((slopes$CV_Estimated - slopes$True)^2))
+
+# Compute root mean squared error (RMSE) per slope coefficient
+rmse <- sqrt(mean((slopes$CV_Estimated - slopes$True)^2))
+
+# Print summary metrics to the console
+cat("Slope L2 Error:", round(l2_err, 5), "\n")
+cat("Slope RMSE:    ", round(rmse, 5), "\n")
+
+
+
+
