@@ -61,4 +61,3 @@ X_sim4 <- matrix(rnorm(n * p4), nrow = n, ncol = p4)
 Y_sim4 <- rpois(n, lambda = exp(beta_0_true + X_sim4 %*% beta_slopes4))
 times_p4 <- system.time(poisson_elastic_net(X = X_sim4, Y = Y_sim4, alpha1 = 1.5, alpha2 = 0.5))
 times_p4
-
